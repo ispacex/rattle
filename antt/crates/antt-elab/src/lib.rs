@@ -25,6 +25,8 @@
 
 // (Cargo's lint table says so too, for the whole workspace. A build that does not go through Cargo never reads that table,
 // and Rattle's Bazel build compiles this crate.)
+// (changed in the ispacex/rattle fork, for WebAssembly)
+#![cfg_attr(target_os = "wasi", feature(wasi_ext))]
 #![forbid(unsafe_code)]
 // (these macros panic when a write fails: a line for standard error goes through `report::say`)
 #![cfg_attr(

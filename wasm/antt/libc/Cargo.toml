@@ -2,7 +2,7 @@
 # Added in the ispacex/rattle fork; not part of the upstream release.
 [package]
 name = "libc"
-version = "0.2.999"
+version = "0.2.189"
 edition = "2024"
 license = "Apache-2.0"
 
