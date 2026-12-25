@@ -282,6 +282,8 @@ export type Module = {
   dataEnd: number;
   /** For a program with threads: its memory comes from outside, and `initialize` puts the data there once. */
   shared: { maxPages: number } | null;
+  /** The most pages that the memory of a program without threads can grow to, if that is limited. */
+  maxPages?: number;
   /** What the host has to know, which goes in a section named `rattle`. */
   notes: object | null;
   hasNames: boolean;
@@ -354,7 +356,10 @@ export function writeModule(module: Module): Uint8Array {
   out.section(3, (to) => to.each(functionTypes, (it) => to.add(unsigned(it))));
   const tableSize = unsigned(module.table.length + 1);
   out.section(4, (to) => to.add([1, 0x70, 0]).add(tableSize));
-  if (!shared) out.section(5, (to) => to.add([1, 0]).add(pages));
+  if (!shared) out.section(5, (to) => {
+    if (module.maxPages === undefined) to.add([1, 0]).add(pages);
+    else to.add([1, 1]).add(pages).add(unsigned(module.maxPages));
+  });
   const globals = shared ? ["stackTop", "threadLocals", "stackLimit"] : [];
   out.section(6, (to) => {
     to.add([globals.length || 1]);

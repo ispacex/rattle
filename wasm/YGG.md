@@ -7,6 +7,9 @@ A copy of [mozabes/ygg-rattle-wasm](https://github.com/mozabes/ygg-rattle-wasm) 
 - The first commit of the folder is the original, unchanged, without its four compiled test programs
   (`test/fixtures/*.wasm.gz`). `test/make-fixtures.ts` makes them again.
 - Changes after that are ours; `git log wasm/ygg` lists them.
+- Our changes, one commit each:
+  - `--max-memory` also limits a program without threads: its memory section gets a maximum (`src/link.ts`,
+    `src/wasm.ts`). Upstream writes one only for shared memory. Without the option the module is as before.
 - `src/mir.ts` reads the MIR format of Rattle commit `3237c149`. For another Rattle, change it and run
   `wasm/scripts/ygg_programs.sh` again: 856 of 861 programs passed with this version.
 - Node runs the TypeScript as it is. The compiler has no packages at run time; those in `package.json` are for

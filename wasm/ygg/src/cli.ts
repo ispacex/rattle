@@ -14,7 +14,7 @@ const USAGE = `Compiles Rattle to WebAssembly.
   --with NAME=ROOT    another crate that the program uses, by the path of its lib.rt
   --threads           give the program shared memory, even if it starts no thread itself
   --no-threads        never do that, so starting a thread or waiting for a socket fails
-  --max-memory MIB    the most that a program with threads can take (1024, or 4096 for run)
+  --max-memory MIB    the most memory that a program can take (with threads 1024 if left out; 4096 for run)
   --stack KIB         the main thread's stack in memory (1024, or 8192 for run)
   --no-simd           use no wasm vectors, for browsers from before 2023
   --no-names          leave out what functions are called, for a smaller file

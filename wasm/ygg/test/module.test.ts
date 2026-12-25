@@ -135,3 +135,16 @@ test("shorter tests give the same", () => {
   assert.deepEqual([exports.more(-1), exports.more(5), exports.more(-(2 ** 31))], [20, 10, 10]);
   assert.deepEqual([exports.same(-1), exports.same(1)], [20, 10]);
 });
+
+test("a memory without threads has a maximum only if it is given one", () => {
+  const written = (maxPages?: number) => writeModule({
+    types: [], imports: [], table: [], stackTop: 1024, data: [], dataEnd: 1024, shared: null, maxPages, notes: null, hasNames: false,
+    exports: [], functions: [],
+  }) as Uint8Array<ArrayBuffer>;
+  const memory = (bytes: Uint8Array<ArrayBuffer>) =>
+    new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports.memory as WebAssembly.Memory;
+  const limited = memory(written(300));
+  assert.equal(limited.grow(299), 1);
+  assert.throws(() => limited.grow(1), RangeError);
+  assert.equal(memory(written()).grow(300), 1);
+});

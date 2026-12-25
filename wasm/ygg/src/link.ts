@@ -16,7 +16,10 @@ export type Options = {
    * is left out, one that could do either gets it, and any other is a plain module.
    */
   threads?: boolean;
-  /** The most memory that a program with threads can take, in bytes. It has to be known from the start. */
+  /**
+   * The most memory that a program can take, in bytes, though never less than its own data. With threads it has to be
+   * known from the start, and is 1 GiB if this is left out. Without them a module then has no maximum.
+   */
   maxMemory?: number;
   /** Whether to use wasm's vectors, which every browser has since 2023. If not, each lane is a number of its own. */
   simd?: boolean;
@@ -483,7 +486,9 @@ export class Linker {
     }
     const at = (made: Made) => this.imports.length + made.index;
     const pages = Math.ceil(this.dataEnd / PAGE);
-    const shared = this.shared ? { maxPages: Math.min(65536, Math.max(pages, Math.ceil((options.maxMemory ?? 1 << 30) / PAGE))) } : null;
+    const most = (bytes: number) => Math.min(65536, Math.max(pages, Math.ceil(bytes / PAGE)));
+    const shared = this.shared ? { maxPages: most(options.maxMemory ?? 1 << 30) } : null;
+    const maxPages = options.maxMemory === undefined ? undefined : most(options.maxMemory);
     const notes: Notes = {};
     if (this.inputsAt !== undefined) notes.inputs = this.inputsAt;
     if (shared) notes.threads = { pages, maxPages: shared.maxPages, stackTop: this.stackTop, stackSize: this.stackTop - GUARD, localsSize: this.localsSize, localsAlign: this.localsAlign };
@@ -492,7 +497,7 @@ export class Linker {
       functions: functions.map((it) => ({ ...it, code: it.code() })),
       table: this.table.map(at), exports: exports.map(([name, index]) => [name, index()]),
       stackTop: this.stackTop, data: this.data, dataEnd: this.dataEnd,
-      shared, notes: Object.keys(notes).length ? notes : null, hasNames: options.names ?? true,
+      shared, maxPages, notes: Object.keys(notes).length ? notes : null, hasNames: options.names ?? true,
     });
     return { bytes, missing: this.missing, functionCount: functions.length, threads: this.shared };
   }
