@@ -19,6 +19,9 @@ rm -rf "$c/ygg-box"
 mkdir -p "$c/ygg-box/bin" "$c/ygg-box/ygg"
 git -C "$c/ygg" archive $commit | tar -x -C "$c/ygg-box/ygg" --exclude='*.gz'
 cp -r "$c/src/rattle" "$c/ygg-box/rattle"
+# The prover's libraries, to which rattle/antt has links.
+mkdir -p "$c/ygg-box/antt"
+cp -r "$c/src/antt/lib" "$c/src/antt/port" "$c/ygg-box/antt/"
 # The prover's table of system calls, by upstream's own script.
 (cd "$c/ygg-box/rattle" && X86_MODEL=$c/src/x86-model && export X86_MODEL && source bootstrap/steps.sh && mkdir -p build && write_call_table build/call-table/src)
 install -D -m 555 "$c/prebuilt/rattle" "$c/ygg-box/rattle/build/rattle"
