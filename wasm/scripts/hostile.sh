@@ -6,7 +6,7 @@
 # plain Rattle does without its proofs.
 set -uo pipefail
 export RATTLE_HOME=/tree/rattle
-mkdir -p hostile; cd hostile
+rm -rf hostile; mkdir -p hostile; cd hostile
 D='#![dialect(Rust)]'
 echo "secret of the machine" > /tmp/secret
 printf '%s\nfn main() { println!("{}", include_str!("/tmp/secret")); }\n' "$D" > include.rt
@@ -35,8 +35,8 @@ echo "== the two of upstream's tests that failed, built natively, in this sandbo
 for it in std/tests/system/no_descriptors:no_descriptors:src/main.rt ../tests/library/net:options:options.rt; do
   IFS=: read -r folder name root <<< "$it"
   rattle build --unproved --library-crates core,os,access,heap,global,alloc,std --crate-name $name --output $name "${library[@]}" $name=$l/$folder/$root,core,std 2> /dev/null
-  ./$name > $name.out 2> $name.err; echo "$name: native status $?"
-  node --experimental-strip-types --no-warnings ../ygg/src/cli.ts run $l/$folder/$root > $name.wasm.out 2> $name.wasm.err; echo "$name: wasm status $?"
+  timeout 20 ./$name > $name.out 2> $name.err; echo "$name: native status $?"
+  timeout 60 node --experimental-strip-types --no-warnings ../ygg/src/cli.ts run $l/$folder/$root > $name.wasm.out 2> $name.wasm.err; echo "$name: wasm status $?"
   expected=$(ls $l/$folder/$name.stdout $l/$folder/*.stdout $l/$folder/expected.txt 2> /dev/null | head -1); echo "expected in $expected"
-  echo "-- native beside what is expected"; diff $name.out "$expected" | head; echo "-- wasm beside what is expected"; diff $name.wasm.out "$expected" | head
+  ulimit -n; echo "-- native beside what is expected"; diff $name.out "$expected" | head; head -c 600 $name.wasm.err; echo "-- wasm beside what is expected"; diff $name.wasm.out "$expected" | head
 done
