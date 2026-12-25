@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: Apache-2.0
+// Added in the ispacex/rattle fork; not part of the upstream release.
+
+//! A snippet of some hundred lines: it evaluates a line of integer arithmetic for each line of its input. It uses
+//! no formatting, floats or `dyn`, so that every backend can have a try. `native.rt` and `canister.rt` call it.
+
+#![dialect(Rust)]
+
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+
+enum Expr {
+    Number(i64),
+    Negated(Box<Expr>),
+    Binary(u8, Box<Expr>, Box<Expr>),
+}
+
+pub enum Failure {
+    Syntax(usize),
+    Overflow,
+    DivisionByZero,
+}
+
+struct Parser<'a> {
+    text: &'a [u8],
+    at: usize,
+}
+
+impl<'a> Parser<'a> {
+    fn peek(&mut self) -> Option<u8> {
+        while self.at < self.text.len() && self.text[self.at] == b' ' {
+            self.at += 1;
+        }
+        if self.at < self.text.len() { Some(self.text[self.at]) } else { None }
+    }
+
+    fn sum(&mut self) -> Result<Expr, Failure> {
+        let mut left = self.product()?;
+        while let Some(op @ (b'+' | b'-')) = self.peek() {
+            self.at += 1;
+            left = Expr::Binary(op, Box::new(left), Box::new(self.product()?));
+        }
+        Ok(left)
+    }
+
+    fn product(&mut self) -> Result<Expr, Failure> {
+        let mut left = self.atom()?;
+        while let Some(op @ (b'*' | b'/' | b'%')) = self.peek() {
+            self.at += 1;
+            left = Expr::Binary(op, Box::new(left), Box::new(self.atom()?));
+        }
+        Ok(left)
+    }
+
+    fn atom(&mut self) -> Result<Expr, Failure> {
+        match self.peek() {
+            Some(b'-') => {
+                self.at += 1;
+                Ok(Expr::Negated(Box::new(self.atom()?)))
+            }
+            Some(b'(') => {
+                self.at += 1;
+                let inner = self.sum()?;
+                if self.peek() != Some(b')') {
+                    return Err(Failure::Syntax(self.at));
+                }
+                self.at += 1;
+                Ok(inner)
+            }
+            Some(b'0'..=b'9') => {
+                let mut value = 0i64;
+                while self.at < self.text.len() && self.text[self.at] >= b'0' && self.text[self.at] <= b'9' {
+                    let digit = (self.text[self.at] - b'0') as i64;
+                    value = value.checked_mul(10).and_then(|v| v.checked_add(digit)).ok_or(Failure::Overflow)?;
+                    self.at += 1;
+                }
+                Ok(Expr::Number(value))
+            }
+            _ => Err(Failure::Syntax(self.at)),
+        }
+    }
+}
+
+fn value(expr: &Expr) -> Result<i64, Failure> {
+    match expr {
+        Expr::Number(n) => Ok(*n),
+        Expr::Negated(inner) => value(inner)?.checked_neg().ok_or(Failure::Overflow),
+        Expr::Binary(op, left, right) => {
+            let (a, b) = (value(left)?, value(right)?);
+            let result = match *op {
+                b'+' => a.checked_add(b),
+                b'-' => a.checked_sub(b),
+                b'*' => a.checked_mul(b),
+                _ if b == 0 => return Err(Failure::DivisionByZero),
+                b'/' => a.checked_div(b),
+                _ => a.checked_rem(b),
+            };
+            result.ok_or(Failure::Overflow)
+        }
+    }
+}
+
+fn push_number(out: &mut Vec<u8>, number: i64) {
+    let mut digits = [0u8; 20];
+    let (mut rest, mut count) = (number.unsigned_abs(), 0);
+    while rest > 0 || count == 0 {
+        digits[count] = b'0' + (rest % 10) as u8;
+        rest /= 10;
+        count += 1;
+    }
+    if number < 0 {
+        out.push(b'-');
+    }
+    while count > 0 {
+        count -= 1;
+        out.push(digits[count]);
+    }
+}
+
+pub fn answer(line: &[u8], out: &mut Vec<u8>) {
+    let mut parser = Parser { text: line, at: 0 };
+    let parsed = match parser.sum() {
+        Ok(_) if parser.peek().is_some() => Err(Failure::Syntax(parser.at)),
+        other => other,
+    };
+    match parsed.and_then(|expr| value(&expr)) {
+        Ok(number) => push_number(out, number),
+        Err(Failure::Syntax(at)) => {
+            out.push(b'?');
+            push_number(out, at as i64);
+        }
+        Err(Failure::Overflow) => out.push(b'!'),
+        Err(Failure::DivisionByZero) => out.push(b'0'),
+    }
+    out.push(b'\n');
+}
+
+pub fn answers(input: &[u8]) -> Vec<u8> {
+    let (mut out, mut start, mut end) = (Vec::new(), 0, 0);
+    while end < input.len() {
+        if input[end] == b'\n' {
+            answer(&input[start..end], &mut out);
+            start = end + 1;
+        }
+        end += 1;
+    }
+    out
+}

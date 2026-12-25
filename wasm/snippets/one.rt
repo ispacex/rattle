@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0
+// Added in the ispacex/rattle fork; not part of the upstream release.
+
+//! One function, and a `main` whose status is its result.
+
+#![dialect(Rust)]
+
+fn steps(start: u64) -> u32 {
+    let (mut n, mut count) = (start, 0);
+    while n != 1 {
+        n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 };
+        count += 1;
+    }
+    count
+}
+
+fn main() -> u8 {
+    steps(837_799) as u8
+}
