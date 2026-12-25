@@ -100,7 +100,8 @@ const _: () = {
 pub const DEBUG_ASSERTIONS: bool = cfg!(debug_assertions);
 
 /// The stack the kernel expects: 1 GiB reserved (committed lazily by the OS).
-pub const STACK_BYTES: usize = 1 << 30;
+// (changed in the ispacex/rattle fork: the smaller one, which wasm/scripts/antt.sh tells the linker)
+pub const STACK_BYTES: usize = if cfg!(target_family = "wasm") { 256 << 20 } else { 1 << 30 };
 
 /// Run `f` on a fresh thread with [`STACK_BYTES`] of stack and return its result. The depth of
 /// recursion follows the depth of the terms given, and Rust cannot grow the main thread's stack,

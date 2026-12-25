@@ -283,6 +283,11 @@ pub fn run<T: Send + 'static>(
     over: impl FnOnce(u64),
     work: impl FnOnce(Hold) -> T + Send + 'static,
 ) -> std::io::Result<std::thread::Result<T>> {
+    // (changed in the ispacex/rattle fork: WebAssembly has one thread, whose stack the linker sizes)
+    if cfg!(target_family = "wasm") {
+        _ = (thread, limit, over);
+        return Ok(Ok(work(Hold::default())));
+    }
     let (ended, hold) = (Arc::new(AtomicBool::new(false)), Hold::default());
     let (wake, held_off) = (Wake(std::thread::current(), ended.clone()), hold.clone());
     let working: JoinHandle<T> = thread.spawn(move || {

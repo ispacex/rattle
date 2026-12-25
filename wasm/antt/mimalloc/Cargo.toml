@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# Added in the ispacex/rattle fork; not part of the upstream release.
+[package]
+name = "mimalloc"
+version = "0.1.52"
+edition = "2024"
+license = "Apache-2.0"
+
+[features]
+no_thp = []
+
+[workspace]
