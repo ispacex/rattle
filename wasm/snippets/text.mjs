@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 
-/** Gives a module's memory a limit. ygg leaves it without one, and `memory.grow` past the limit then fails. */
+/** Gives a module's memory a limit, or keeps a lower one of its own (`--max-memory` of ygg). `memory.grow` past it then fails. */
 export function limitMemory(bytes, pages) {
   const number = (at) => {
     let value = 0, shift = 0, byte;
@@ -20,8 +20,9 @@ export function limitMemory(bytes, pages) {
   for (let at = 8; at < bytes.length; ) {
     const [size, start] = number(at + 1);
     if (bytes[at] === 5) {
-      if (bytes[start] !== 1 || bytes[start + 1] !== 0) throw new Error("not one memory without a limit");
-      const body = [1, 1, ...leb(number(start + 2)[0]), ...leb(pages)];
+      if (bytes[start] !== 1 || bytes[start + 1] > 1) throw new Error("not one memory of the module's own");
+      const [least, next] = number(start + 2), own = bytes[start + 1] ? number(next)[0] : pages;
+      const body = [1, 1, ...leb(least), ...leb(Math.min(own, pages))];
       return Buffer.concat([bytes.subarray(0, at), Buffer.from([5, ...leb(body.length), ...body]), bytes.subarray(start + size)]);
     }
     at = start + size;
