@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Added in the ispacex/rattle fork; not part of the upstream release.
+[package]
+name = "rattle-wasm"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+
+[profile.release]
+overflow-checks = true
+panic = "abort"
+
+[workspace]
