@@ -37,6 +37,6 @@ for it in std/tests/system/no_descriptors:no_descriptors:src/main.rt ../tests/li
   rattle build --unproved --library-crates core,os,access,heap,global,alloc,std --crate-name $name --output $name "${library[@]}" $name=$l/$folder/$root,core,std 2> /dev/null
   timeout 20 ./$name > $name.out 2> $name.err; echo "$name: native status $?"
   timeout 60 node --experimental-strip-types --no-warnings ../ygg/src/cli.ts run $l/$folder/$root > $name.wasm.out 2> $name.wasm.err; echo "$name: wasm status $?"
-  expected=$(ls $l/$folder/$name.stdout $l/$folder/*.stdout $l/$folder/expected.txt 2> /dev/null | head -1); echo "expected in $expected"
-  ulimit -n; echo "-- native beside what is expected"; diff $name.out "$expected" | head; head -c 600 $name.wasm.err; echo "-- wasm beside what is expected"; diff $name.wasm.out "$expected" | head
+  expected=$l/$folder/$name.stdout; [ -f "$expected" ] || expected=$l/$folder/expected.txt
+  echo "-- native beside what is expected"; diff $name.out "$expected"; echo "-- wasm beside native"; diff $name.wasm.out $name.out; head -c 600 $name.wasm.err
 done
