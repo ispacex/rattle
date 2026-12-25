@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+// Added in the ispacex/rattle fork; not part of the upstream release.
+
+//! How programs end. The first word of the input says which way.
+
+#![dialect(Rust)]
+
+use std::io::Read;
+
+fn deeper(n: u64) -> u64 {
+    let block = std::hint::black_box([n; 16]);
+    if n == 0 { 0 } else { deeper(n - 1) + block[(n % 16) as usize] }
+}
+
+fn main() {
+    let mut text = String::new();
+    std::io::stdin().read_to_string(&mut text).unwrap();
+    let zero = std::hint::black_box(0i32);
+    println!("start");
+    match text.trim() {
+        "overflow" => println!("{}", i32::MAX - zero + (zero + 1)),
+        "division" => println!("{}", 1 / zero),
+        "index" => println!("{}", [1, 2, 3][(zero + 3) as usize]),
+        "unwrap" => println!("{}", "x".parse::<i32>().unwrap()),
+        "panic" => panic!("on purpose, {}", 42),
+        "exit" => std::process::exit(7),
+        "endless" => loop {
+            std::hint::black_box(zero);
+        },
+        "flood" => loop {
+            println!("0123456789012345678901234567890123456789012345678901234567890123456789");
+        },
+        "memory" => println!("{}", vec![1u8; 1 << 30].len()),
+        "hoard" => {
+            let mut all: Vec<Vec<u8>> = Vec::new();
+            loop {
+                all.push(vec![1u8; 1 << 20]);
+            }
+        }
+        "recursion" => println!("{}", deeper(100_000_000)),
+        "file" => println!("{:?}", std::fs::read_to_string("/etc/passwd").map(|it| it.len())),
+        "network" => println!("{:?}", std::net::TcpStream::connect("127.0.0.1:80").map(|_| ())),
+        "thread" => println!("{:?}", std::thread::spawn(|| 5).join().unwrap()),
+        other => println!("no such end: {other}"),
+    }
+    println!("end");
+}

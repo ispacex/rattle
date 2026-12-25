@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: Apache-2.0
+// Added in the ispacex/rattle fork; not part of the upstream release.
+
+//! A snippet of about a hundred lines with what people write: `println!`, floats, strings, a map, a trait object.
+//! It reads lines `NAME NUMBER..` and prints a report.
+
+#![dialect(Rust)]
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::io::Read;
+
+#[derive(Debug, Clone, PartialEq)]
+enum Failure {
+    Empty,
+    BadNumber { line: usize, word: String },
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Failure::Empty => write!(f, "no numbers"),
+            Failure::BadNumber { line, word } => write!(f, "line {line}: {word:?} is no number"),
+        }
+    }
+}
+
+trait Statistic {
+    fn name(&self) -> &str;
+    fn of(&self, sorted: &[f64]) -> f64;
+}
+
+struct Mean;
+struct Deviation;
+struct Quantile {
+    label: String,
+    at: f64,
+}
+
+impl Statistic for Mean {
+    fn name(&self) -> &str {
+        "mean"
+    }
+    fn of(&self, sorted: &[f64]) -> f64 {
+        sorted.iter().sum::<f64>() / sorted.len() as f64
+    }
+}
+
+impl Statistic for Deviation {
+    fn name(&self) -> &str {
+        "deviation"
+    }
+    fn of(&self, sorted: &[f64]) -> f64 {
+        let mean = Mean.of(sorted);
+        let squares: f64 = sorted.iter().map(|x| (x - mean) * (x - mean)).sum();
+        (squares / sorted.len() as f64).sqrt()
+    }
+}
+
+impl Statistic for Quantile {
+    fn name(&self) -> &str {
+        &self.label
+    }
+    fn of(&self, sorted: &[f64]) -> f64 {
+        let place = self.at * (sorted.len() - 1) as f64;
+        let low = place.floor() as usize;
+        let high = (low + 1).min(sorted.len() - 1);
+        sorted[low] + (sorted[high] - sorted[low]) * (place - low as f64)
+    }
+}
+
+fn parse(text: &str) -> Result<BTreeMap<String, Vec<f64>>, Failure> {
+    let mut groups: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+    for (i, line) in text.lines().enumerate() {
+        let mut words = line.split_whitespace();
+        let Some(name) = words.next() else { continue };
+        let numbers = groups.entry(name.to_string()).or_default();
+        for word in words {
+            match word.parse::<f64>() {
+                Ok(x) => numbers.push(x),
+                Err(_) => return Err(Failure::BadNumber { line: i + 1, word: word.to_string() }),
+            }
+        }
+    }
+    if groups.values().all(|it| it.is_empty()) { Err(Failure::Empty) } else { Ok(groups) }
+}
+
+fn main() {
+    let mut text = String::new();
+    std::io::stdin().read_to_string(&mut text).unwrap();
+    let statistics: Vec<Box<dyn Statistic>> = vec![
+        Box::new(Mean),
+        Box::new(Deviation),
+        Box::new(Quantile { label: "median".to_string(), at: 0.5 }),
+        Box::new(Quantile { label: format!("p{}", 90), at: 0.9 }),
+    ];
+    match parse(&text) {
+        Err(failure) => {
+            eprintln!("error: {failure}");
+            std::process::exit(2);
+        }
+        Ok(groups) => {
+            for (name, mut numbers) in groups {
+                numbers.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                println!("{name:<8}|{:>4} numbers", numbers.len());
+                for it in statistics.iter().filter(|_| !numbers.is_empty()) {
+                    let value = it.of(&numbers);
+                    println!("  {:>10} {value:>14.4} {value:e} {value:?}", it.name());
+                }
+            }
+        }
+    }
+}
