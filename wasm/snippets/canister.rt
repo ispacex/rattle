@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+// Added in the ispacex/rattle fork; not part of the upstream release.
+
+//! The calculator behind the imports that research-ag's `mir_to_wasm` has: the argument is the input, and the reply
+//! the output.
+
+#![dialect(Rust)]
+
+use alloc::vec::Vec;
+use heap::Heap;
+
+#[global_allocator]
+static HEAP: Heap = Heap;
+
+#[unsafe(export_name = "canister_query_run")]
+pub extern "C" fn run() {
+    let mut input: Vec<u8> = Vec::zeroed(ic0::argument_size());
+    ic0::argument(input.as_mut_slice());
+    ic0::reply(calculator::answers(input.as_slice()).as_slice());
+}
